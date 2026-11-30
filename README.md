@@ -235,7 +235,7 @@ python server/mcp_server.py streamable-http
 **数据产品ID**: `6a98ec3fcc51ed421bf06fa2`
 
 **参数**:
-- `taId` (Schema 可选，实际调用请传入): 景区ID，来自 `tourism_scenic_area_search` 的实际搜索结果。按 PDF 文档保留可选性，但 2026-09-07 实测省略时上游返回 `21008 参数错误`；MCP 会保留该错误，不伪造成功结果。
+- `taId` (必填): 景区ID，来自 `tourism_scenic_area_search` 的实际搜索结果，不接受空字符串。
 
 **返回值**:
 - `total`: 详情记录数，空结果为0
@@ -281,7 +281,7 @@ python server/mcp_server.py streamable-http
 3. **区间校验**: 成立日期和注册资本下限不能大于上限。
 4. **API限制**: 分页查询一页最多获取10条数据。
 5. **合法空结果**: 未命中时返回 `total=0` 和 `resultList=[]`。
-6. **详情与规划**: 景区详情不分页；规划查询需传入景区ID。面积等未声明单位的字段保留原值，不自行推断。
+6. **详情与规划**: 景区详情不分页；详情与规划查询均必填景区ID（`taId`）。面积等未声明单位的字段保留原值，不自行推断。
 
 ## 使用提问示例
 

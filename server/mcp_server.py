@@ -222,16 +222,18 @@ def tourism_scenic_area_search(
     title="国标景区详情",
     description=(
         "根据国标景区搜索结果中的景区ID查询名称、占地面积、建筑面积、核心特色、主要设施/景点、"
-        "文化价值、简介、地址、景区类型、等级批次及运营主体。taId 按接口文档为可选，建议先调用"
-        "tourism_scenic_area_search 获取ID后传入；不传时不保证返回指定景区。返回 total 与 resultList，"
+        "文化价值、简介、地址、景区类型、等级批次及运营主体。taId 必填，来自"
+        "tourism_scenic_area_search 的搜索结果，不能以景区名称代替。返回 total 与 resultList，"
         "保留地址字典和运营主体列表，面积字段按上游原值返回，不推断单位。"
     ),
     annotations=READ_ONLY_TOOL,
 )
-def tourism_scenic_area_detail(taId: str | None = None) -> dict[str, Any]:
+def tourism_scenic_area_detail(taId: str) -> dict[str, Any]:
     """按景区ID查询国标景区详情，保留地址、景点和运营主体的嵌套结构。"""
+    if not isinstance(taId, str) or not taId.strip():
+        return {"error": "taId 不能为空，请先通过 tourism_scenic_area_search 获取景区ID", "parameter": "taId"}
     return _normalize_single(
-        call_api(PRODUCT_IDS["scenic_detail"], _compact_params({"taId": taId}))
+        call_api(PRODUCT_IDS["scenic_detail"], {"taId": taId.strip()})
     )
 
 

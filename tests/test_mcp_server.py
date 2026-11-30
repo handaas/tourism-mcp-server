@@ -47,8 +47,8 @@ class ContractTests(TestCase):
             self.assertIn('taId', tools[name].description)
         detail = tools['tourism_scenic_area_detail'].inputSchema
         self.assertEqual(set(detail['properties']), {'taId'})
-        self.assertNotIn('taId', detail.get('required', []))
-        self.assertIsNone(detail['properties']['taId']['default'])
+        self.assertEqual(detail.get('required'), ['taId'])
+        self.assertEqual(detail['properties']['taId']['type'], 'string')
 
         planning = tools['tourism_planning_list'].inputSchema
         self.assertEqual(set(planning['properties']), {'taId', 'pageIndex', 'pageSize'})
@@ -70,11 +70,12 @@ class ContractTests(TestCase):
                     '6a995506a96d8a6e55377905',
                     {'taId': 'scenic-1', 'pageIndex': 1, 'pageSize': 10},
                 )
-            for arguments in ({}, {'taId': None}):
-                with self.subTest(arguments=arguments), patch.object(server, 'call_api') as call:
-                    with self.assertRaises(ToolError):
-                        await server.mcp.call_tool('tourism_planning_list', arguments)
-                    call.assert_not_called()
+            for tool_name in ('tourism_scenic_area_detail', 'tourism_planning_list'):
+                for arguments in ({}, {'taId': None}):
+                    with self.subTest(tool=tool_name, arguments=arguments), patch.object(server, 'call_api') as call:
+                        with self.assertRaises(ToolError):
+                            await server.mcp.call_tool(tool_name, arguments)
+                        call.assert_not_called()
             with patch.object(server, 'call_api') as call:
                 _, structured = await server.mcp.call_tool(
                     'tourism_planning_list', {'taId': 'scenic-1', 'pageSize': 11}
@@ -87,7 +88,6 @@ class ContractTests(TestCase):
     def test_new_tools_use_signed_gateway_payloads(self) -> None:
         credentials = {'INTEGRATOR_ID': 'test-integrator', 'SECRET_ID': 'test-secret-id', 'SECRET_KEY': 'test-secret-key'}
         cases: tuple[tuple[str, dict[str, Any], str, dict[str, Any], dict[str, Any]], ...] = (
-            ('tourism_scenic_area_detail', {}, '6a98ec3fcc51ed421bf06fa2', {}, {}),
             ('tourism_scenic_area_detail', {'taId': 'scenic-1'}, '6a98ec3fcc51ed421bf06fa2',
              {'taId': 'scenic-1'}, {'taName': '测试景区'}),
             ('tourism_planning_list', {'taId': 'scenic-1'}, '6a995506a96d8a6e55377905',
@@ -175,11 +175,12 @@ class RoutingTests(TestCase):
             call.assert_called_once_with('6a98ec3fcc51ed421bf06fa2', {'taId': 'scenic-1'})
             self.assertEqual(result, {'total': 1, 'resultList': [record]})
 
-    def test_scenic_detail_omits_optional_id(self) -> None:
-        with patch.object(server, 'call_api', return_value={}) as call:
-            result = server.tourism_scenic_area_detail()
-        call.assert_called_once_with('6a98ec3fcc51ed421bf06fa2', {})
-        self.assertEqual(result, {'total': 0, 'resultList': []})
+    def test_scenic_detail_rejects_blank_id_before_api_call(self) -> None:
+        for ta_id in ('', '  '):
+            with self.subTest(ta_id=ta_id), patch.object(server, 'call_api') as call:
+                result = server.tourism_scenic_area_detail(ta_id)
+            self.assertEqual(result['parameter'], 'taId')
+            call.assert_not_called()
 
     def test_planning_route_defaults_and_preserves_fields(self) -> None:
         records = [{
